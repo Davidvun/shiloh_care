@@ -1,0 +1,389 @@
+{% extends 'base.html' %}
+{% block title %}Visit Detail{% endblock %}
+{% block page_title %}Visit Details{% endblock %}
+{% block page_subtitle %}{{ visit.patient.full_name }} — {{ visit.patient.patient_id }}{% endblock %}
+{% block content %}
+
+{% if not consultation_paid %}
+<div class="mb-5 flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-5 py-3">
+  <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+  <span class="text-sm font-medium text-amber-800">Payment Pending</span>
+  {% if user.role == 'accountant' or user.role == 'admin' %}
+  <a href="{% url 'payment_create' visit_pk=visit.pk %}" class="ml-auto shrink-0 btn-primary text-xs py-1.5">Record Payment</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="grid grid-cols-3 gap-6">
+  <div class="col-span-1 space-y-4">
+    <div class="card">
+      <h3 class="font-semibold text-slate-800 mb-3">Visit Info</h3>
+      <dl class="space-y-2 text-sm">
+        <div class="flex justify-between"><dt class="text-slate-500">Status</dt><dd><span class="badge {% if visit.status == 'pending' %}badge-yellow{% elif visit.status == 'in_progress' %}badge-blue{% else %}badge-green{% endif %}">{{ visit.get_status_display }}</span></dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Patient</dt><dd class="font-medium text-slate-800">{{ visit.patient.full_name }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Doctor</dt><dd class="font-medium text-slate-800">Dr. {{ visit.doctor.get_full_name }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Created</dt><dd class="text-slate-600">{{ visit.created_at|date:"M d, Y" }}</dd></div>
+      </dl>
+    </div>
+    {% if user.role == 'nurse' %}
+    <div class="card">
+      <h3 class="font-semibold text-slate-700 mb-3 text-sm">Nurse Actions</h3>
+      {% if not triage %}
+        <a href="{% url 'triage_create' visit_pk=visit.pk %}" class="btn-primary w-full justify-center">Record Triage</a>
+      {% else %}
+        <div class="badge badge-green w-full justify-center py-2">Triage Completed</div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if user.role == 'doctor' %}
+    <div class="card">
+      <h3 class="font-semibold text-slate-700 mb-3 text-sm">Doctor Actions</h3>
+      <div class="space-y-2">
+        {% if not consultation %}
+          <a href="{% url 'consultation_create' visit_pk=visit.pk %}" class="btn-primary w-full justify-center">
+            Start Assessment (Step 1)
+          </a>
+        {% elif not consultation.diagnosis %}
+          <a href="{% url 'consultation_step2' visit_pk=visit.pk %}" class="btn-primary w-full justify-center">
+            Complete Diagnosis (Step 2)
+          </a>
+          <a href="{% url 'consultation_create' visit_pk=visit.pk %}" class="btn-secondary w-full justify-center text-xs">
+            Edit Assessment
+          </a>
+        {% else %}
+          <div class="badge badge-green w-full justify-center py-2">Consultation Complete</div>
+          <a href="{% url 'consultation_edit' visit_pk=visit.pk %}" class="btn-secondary w-full justify-center">Edit Consultation</a>
+        {% endif %}
+        <a href="{% url 'lab_request_create' visit_pk=visit.pk %}" class="btn-secondary w-full justify-center">Request Lab Test</a>
+        {% if not visit.admission %}
+        <a href="{% url 'admission_create' visit_pk=visit.pk %}" class="btn-secondary w-full justify-center">Admit Patient</a>
+        {% else %}
+        <a href="{% url 'patient_discharge' visit_pk=visit.pk %}" class="btn-danger w-full justify-center">Discharge</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% if user.role == 'receptionist' or user.role == 'admin' %}
+    <div class="card border-red-100">
+      <h3 class="font-semibold text-slate-700 mb-3 text-sm">Receptionist Actions</h3>
+      <a href="{% url 'visit_cancel' pk=visit.pk %}"
+         class="inline-flex items-center justify-center gap-2 w-full px-4 py-2 rounded-xl border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 text-sm font-medium transition-colors">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        Cancel Visit
+      </a>
+    </div>
+    {% endif %}
+    {% if user.role == 'accountant' or user.role == 'admin' %}
+    <div class="card">
+      <h3 class="font-semibold text-slate-700 mb-3 text-sm">Billing</h3>
+      <div class="space-y-2">
+        {% if not consultation_paid %}
+        <a href="{% url 'payment_create' visit_pk=visit.pk %}" class="btn-primary w-full justify-center">Record Consultation Payment</a>
+        {% else %}
+        <div class="badge badge-green w-full justify-center py-2 mb-2">Consultation Paid</div>
+        <a href="{% url 'payment_create' visit_pk=visit.pk %}" class="btn-secondary w-full justify-center">Add Another Payment</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-span-2 space-y-4">
+    <!-- Triage -->
+    {% if triage %}
+    <div class="card">
+      <h3 class="font-semibold text-slate-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 bg-emerald-500 rounded-full"></span>Triage</h3>
+      <div class="grid grid-cols-3 gap-3 text-sm">
+        {% if triage.temperature %}<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500 text-xs">Temperature</div><div class="font-semibold text-slate-800">{{ triage.temperature }}°C</div></div>{% endif %}
+        {% if triage.blood_pressure %}<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500 text-xs">Blood Pressure</div><div class="font-semibold text-slate-800">{{ triage.blood_pressure }}</div></div>{% endif %}
+        {% if triage.pulse_rate %}<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500 text-xs">Pulse Rate</div><div class="font-semibold text-slate-800">{{ triage.pulse_rate }} bpm</div></div>{% endif %}
+        {% if triage.weight %}<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500 text-xs">Weight</div><div class="font-semibold text-slate-800">{{ triage.weight }} kg</div></div>{% endif %}
+        {% if triage.height %}<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500 text-xs">Height</div><div class="font-semibold text-slate-800">{{ triage.height }} cm</div></div>{% endif %}
+        {% if triage.oxygen_saturation %}<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500 text-xs">O₂ Saturation</div><div class="font-semibold text-slate-800">{{ triage.oxygen_saturation }}%</div></div>{% endif %}
+      </div>
+      <div class="mt-3 border-t border-slate-100 pt-3">
+        <div class="text-xs text-slate-500 mb-1">Chief Complaint</div>
+        <div class="text-sm text-slate-800">{{ triage.chief_complaint }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Consultation -->
+    {% if consultation %}
+    <div class="card">
+      <h3 class="font-semibold text-slate-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 bg-blue-500 rounded-full"></span>Consultation — Dr. {{ consultation.doctor.get_full_name }}</h3>
+      <dl class="space-y-3 text-sm">
+        <div><dt class="text-xs text-slate-500 mb-0.5">Diagnosis</dt><dd class="text-slate-800 bg-slate-50 rounded-lg p-3">{{ consultation.diagnosis }}</dd></div>
+        <div><dt class="text-xs text-slate-500 mb-0.5">Treatment Plan</dt><dd class="text-slate-800 bg-slate-50 rounded-lg p-3">{{ consultation.treatment_plan }}</dd></div>
+        {% if consultation.prescription %}<div><dt class="text-xs text-slate-500 mb-0.5">Prescription</dt><dd class="text-slate-800 bg-slate-50 rounded-lg p-3 font-mono text-xs">{{ consultation.prescription }}</dd></div>{% endif %}
+      </dl>
+    </div>
+    {% endif %}
+
+    <!-- Supplies Used -->
+    {% if visit_consumables or user.role == 'nurse' or user.role == 'doctor' %}
+    <div class="card">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-slate-800 flex items-center gap-2">
+          <span class="w-2 h-2 bg-orange-400 rounded-full"></span>Supplies &amp; Medication Used
+        </h3>
+        {% if user.role == 'nurse' or user.role == 'doctor' %}
+        <button onclick="document.getElementById('add-supply-modal').classList.remove('hidden')"
+                class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Add Item
+        </button>
+        {% endif %}
+      </div>
+
+      {% if visit_consumables %}
+      <div class="space-y-2">
+        {% for vc in visit_consumables %}
+        <div class="flex items-center justify-between border border-slate-100 rounded-xl px-4 py-3 {% if vc.is_billed %}bg-emerald-50/40{% endif %}">
+          <div class="flex items-center gap-3">
+            <span class="w-2 h-2 rounded-full shrink-0 {% if vc.is_billed %}bg-emerald-500{% else %}bg-orange-400{% endif %}"></span>
+            <div>
+              <div class="font-medium text-slate-800 text-sm">{{ vc.consumable.name }}</div>
+              <div class="text-xs text-slate-400">
+                {{ vc.consumable.get_category_display }}
+                &nbsp;·&nbsp; qty: {{ vc.quantity }} {{ vc.consumable.unit }}
+                &nbsp;·&nbsp; {{ vc.administered_by.get_full_name|default:"—" }}
+                &nbsp;·&nbsp; {{ vc.created_at|date:"M d, H:i" }}
+              </div>
+              {% if vc.notes %}<div class="text-xs text-slate-400 italic mt-0.5">"{{ vc.notes }}"</div>{% endif %}
+            </div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="font-mono text-sm text-slate-600">{{ vc.total_price|floatformat:0 }}</span>
+            {% if vc.is_billed %}
+            <span class="badge badge-green">Billed</span>
+            {% else %}
+            <span class="badge badge-yellow">Unbilled</span>
+            {% if user.role == 'nurse' or user.role == 'doctor' %}
+            <form method="post" action="{% url 'visit_consumable_remove' visit_pk=visit.pk vc_pk=vc.pk %}" class="inline"
+                  onsubmit="return confirm('Remove this item?')">
+              {% csrf_token %}
+              <button type="submit" class="text-slate-400 hover:text-red-500 transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </form>
+            {% endif %}
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-8 text-slate-400 text-sm">
+        No supplies recorded yet.
+        {% if user.role == 'nurse' or user.role == 'doctor' %}
+        Use the "Add Item" button to record administered items.
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Add Supply Modal -->
+    {% if user.role == 'nurse' or user.role == 'doctor' %}
+    <div id="add-supply-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="document.getElementById('add-supply-modal').classList.add('hidden')"></div>
+      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-auto z-10">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <h3 class="font-semibold text-slate-800">Add Supply / Medication</h3>
+          <button onclick="document.getElementById('add-supply-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form method="post" action="{% url 'visit_consumable_add' visit_pk=visit.pk %}" class="px-6 py-5 space-y-4">
+          {% csrf_token %}
+          <div>
+            <label class="form-label">Item <span class="text-red-500">*</span></label>
+            <select name="consumable_id" required class="form-input">
+              <option value="">— Select item —</option>
+              {% for cat_val, cat_label in consumable_categories %}
+              {% with cat_items=consumable_by_category|default_if_none:"" %}
+              {% endwith %}
+              {% endfor %}
+              {% for vc_item in all_consumables %}
+              <option value="{{ vc_item.pk }}">[{{ vc_item.get_category_display }}] {{ vc_item.name }} — {{ vc_item.unit_price|floatformat:0 }}/{{ vc_item.unit }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="form-label">Quantity <span class="text-red-500">*</span></label>
+              <input name="quantity" type="number" step="0.01" min="0.01" value="1" required class="form-input" />
+            </div>
+            <div>
+              <label class="form-label">Notes</label>
+              <input name="notes" class="form-input" placeholder="Optional" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary w-full justify-center">Record Item</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Lab Requests & Results -->
+    {% if lab_requests %}
+    <div class="card">
+      <h3 class="font-semibold text-slate-800 mb-4 flex items-center gap-2">
+        <span class="w-2 h-2 bg-violet-500 rounded-full"></span>Lab Tests &amp; Results
+      </h3>
+      <div class="space-y-2">
+        {% for lab in lab_requests %}
+        <div class="flex items-center justify-between border border-slate-200 rounded-xl px-4 py-3">
+          <div class="flex items-center gap-3">
+            <span class="w-2 h-2 rounded-full shrink-0 {% if lab.status == 'completed' %}bg-emerald-500{% elif lab.status == 'in_progress' %}bg-blue-500{% elif lab.status == 'paid' %}bg-yellow-400{% else %}bg-slate-300{% endif %}"></span>
+            <div>
+              <div class="font-semibold text-slate-800 text-sm">{{ lab.test_name }}</div>
+              <div class="text-xs text-slate-400 mt-0.5">
+                {{ lab.created_at|date:"M d, Y H:i" }}
+                &nbsp;·&nbsp;
+                <span class="{% if lab.urgency == 'stat' %}text-red-500 font-semibold{% elif lab.urgency == 'urgent' %}text-amber-500 font-medium{% else %}text-slate-400{% endif %}">{{ lab.get_urgency_display }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            {% if lab.status == 'requested' %}
+              <span class="badge badge-gray">Awaiting Payment</span>
+            {% elif lab.status == 'paid' %}
+              <span class="badge badge-yellow">Awaiting Processing</span>
+            {% elif lab.status == 'in_progress' %}
+              <span class="badge badge-blue">In Progress</span>
+            {% elif lab.status == 'completed' %}
+              <span class="badge badge-green">Completed</span>
+            {% elif lab.status == 'cancelled' %}
+              <span class="badge badge-red">Cancelled</span>
+            {% endif %}
+            {% if lab.result %}
+            <button type="button"
+              onclick="openLabModal(
+                '{{ lab.test_name|escapejs }}',
+                '{{ lab.result.result_text|escapejs }}',
+                '{{ lab.result.reference_range|escapejs }}',
+                '{{ lab.result.interpretation|escapejs }}',
+                '{{ lab.result.performed_by.get_full_name|escapejs }}',
+                '{{ lab.result.created_at|date:"M d, Y H:i"|escapejs }}',
+                '{% if lab.result.result_file %}{{ lab.result.result_file.url|escapejs }}{% endif %}',
+                '{% if lab.result.result_file %}{{ lab.result.result_file.name|escapejs }}{% endif %}'
+              )"
+              class="btn-primary text-xs py-1.5 px-3">
+              View Result
+            </button>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Lab Result Modal -->
+    <div id="lab-result-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeLabModal()"></div>
+      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto z-10">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <h3 class="font-semibold text-slate-800" id="modal-test-name">Lab Result</h3>
+          <button onclick="closeLabModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="px-6 py-5 space-y-4">
+          <div>
+            <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Result</div>
+            <div id="modal-result" class="text-sm text-slate-800 bg-slate-50 rounded-lg p-3 whitespace-pre-wrap"></div>
+          </div>
+          <div id="modal-range-wrap">
+            <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Reference Range</div>
+            <div id="modal-range" class="text-sm text-slate-700 bg-slate-50 rounded-lg p-3"></div>
+          </div>
+          <div id="modal-interp-wrap">
+            <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Interpretation</div>
+            <div id="modal-interp" class="text-sm text-slate-700 bg-blue-50 border border-blue-100 rounded-lg p-3"></div>
+          </div>
+          <div id="modal-file-wrap" class="hidden">
+            <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Attached File</div>
+            <div id="modal-file-preview" class="mb-2 hidden">
+              <img id="modal-file-img" src="" alt="Lab result" class="rounded-lg max-h-64 w-full object-contain border border-slate-200 bg-slate-50" />
+            </div>
+            <a id="modal-file-link" href="#" target="_blank"
+               class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span id="modal-file-name">Download File</span>
+            </a>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-100">
+            <span>Performed by: <span id="modal-performer" class="font-medium text-slate-600"></span></span>
+            <span id="modal-date"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openLabModal(testName, resultText, refRange, interpretation, performer, date, fileUrl, fileName) {
+  document.getElementById('modal-test-name').textContent = testName;
+  document.getElementById('modal-result').textContent = resultText;
+  document.getElementById('modal-performer').textContent = performer;
+  document.getElementById('modal-date').textContent = date;
+
+  const rangeWrap = document.getElementById('modal-range-wrap');
+  if (refRange) {
+    document.getElementById('modal-range').textContent = refRange;
+    rangeWrap.classList.remove('hidden');
+  } else {
+    rangeWrap.classList.add('hidden');
+  }
+
+  const interpWrap = document.getElementById('modal-interp-wrap');
+  if (interpretation) {
+    document.getElementById('modal-interp').textContent = interpretation;
+    interpWrap.classList.remove('hidden');
+  } else {
+    interpWrap.classList.add('hidden');
+  }
+
+  const fileWrap = document.getElementById('modal-file-wrap');
+  if (fileUrl) {
+    const shortName = fileName ? fileName.split('/').pop() : 'Download File';
+    document.getElementById('modal-file-link').href = fileUrl;
+    document.getElementById('modal-file-name').textContent = shortName;
+    const imgWrap = document.getElementById('modal-file-preview');
+    const img = document.getElementById('modal-file-img');
+    const ext = shortName.split('.').pop().toLowerCase();
+    if (['jpg','jpeg','png','gif','webp'].includes(ext)) {
+      img.src = fileUrl;
+      imgWrap.classList.remove('hidden');
+    } else {
+      imgWrap.classList.add('hidden');
+    }
+    fileWrap.classList.remove('hidden');
+  } else {
+    fileWrap.classList.add('hidden');
+  }
+
+  const modal = document.getElementById('lab-result-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeLabModal() {
+  const modal = document.getElementById('lab-result-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  document.body.classList.remove('overflow-hidden');
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeLabModal();
+});
+</script>
+{% endblock %}

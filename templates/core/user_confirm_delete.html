@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Delete User{% endblock %}
+{% block page_title %}Delete User{% endblock %}
+{% block content %}
+<div class="max-w-lg">
+  <div class="card border-red-100">
+    <div class="flex items-start gap-4 mb-6">
+      <div class="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
+        <svg class="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </div>
+      <div>
+        <h2 class="font-semibold text-slate-800 text-lg">Delete "{{ obj.get_full_name }}"?</h2>
+        <p class="text-slate-500 text-sm mt-1">This user account will be permanently removed from the system. This action cannot be undone. Their historical audit logs and records will remain intact.</p>
+      </div>
+    </div>
+
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 text-sm space-y-1.5">
+      <div class="flex justify-between">
+        <span class="text-slate-500">Full Name</span>
+        <span class="font-semibold text-slate-800">{{ obj.get_full_name }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Username</span>
+        <span class="font-mono text-slate-700">{{ obj.username }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Role</span>
+        <span class="badge badge-gray capitalize">{{ obj.get_role_display }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Status</span>
+        <span class="badge badge-red">Deactivated</span>
+      </div>
+    </div>
+
+    <form method="post" class="flex items-center gap-3">
+      {% csrf_token %}
+      <button type="submit"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        Yes, Permanently Delete
+      </button>
+      <a href="/users/?tab=deactivated" class="btn-secondary">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

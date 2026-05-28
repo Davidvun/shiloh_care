@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Request Lab Test{% endblock %}
+{% block page_title %}Request Lab Test{% endblock %}
+{% block page_subtitle %}{{ visit.patient.full_name }} — {{ visit.patient.patient_id }}{% endblock %}
+{% block content %}
+<div class="max-w-lg">
+<div class="card">
+  <form method="post" class="space-y-5">
+    {% csrf_token %}
+
+    <div>
+      <label class="form-label">Select Test from Catalog <span class="text-red-500">*</span></label>
+      <select name="lab_test" id="lab_test" class="form-input">
+        <option value="">— Choose a test —</option>
+        {% for cat in categories %}
+          {% if cat.tests.all %}
+          <optgroup label="{{ cat.name }}">
+            {% for t in cat.tests.all %}
+              {% if t.is_active %}<option value="{{ t.pk }}" data-price="{{ t.default_price }}">{{ t.name }}{% if t.default_price %} — {{ t.default_price|floatformat:0 }} {{ currency }}{% endif %}</option>{% endif %}
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+        {% endfor %}
+      </select>
+      <p class="text-xs text-slate-500 mt-1">Or enter a custom test name below if it's not in the list.</p>
+    </div>
+
+    <div>
+      <label class="form-label">Custom Test Name (optional)</label>
+      <input name="custom_test_name" id="custom_test_name" class="form-input" placeholder="Used only when no catalog test is selected" />
+    </div>
+
+    <div><label class="form-label">Notes / Description</label><textarea name="test_description" class="form-input" rows="2"></textarea></div>
+
+    <div><label class="form-label">Urgency</label>
+      <select name="urgency" class="form-input">
+        <option value="routine">Routine</option>
+        <option value="urgent">Urgent</option>
+        <option value="stat">STAT (Immediate)</option>
+      </select>
+    </div>
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="btn-primary">Request Test</button>
+      <a href="{% url 'visit_detail' pk=visit.pk %}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+</div>
+<script>
+  // Disable custom field when a catalog test is selected, and vice versa.
+  const sel = document.getElementById('lab_test');
+  const custom = document.getElementById('custom_test_name');
+  function sync() {
+    if (sel.value) { custom.value = ''; custom.disabled = true; }
+    else { custom.disabled = false; }
+  }
+  sel.addEventListener('change', sync);
+  custom.addEventListener('input', () => { if (custom.value) sel.value = ''; });
+  sync();
+</script>
+{% endblock %}

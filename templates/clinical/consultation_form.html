@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Assessment — Step 1{% endblock %}
+{% block page_title %}Step 1 of 2 — Initial Assessment{% endblock %}
+{% block page_subtitle %}{{ visit.patient.full_name }} — {{ visit.patient.patient_id }}{% endblock %}
+{% block content %}
+<div class="max-w-3xl space-y-5">
+
+  <!-- Step indicator -->
+  <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2">
+      <span class="w-7 h-7 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+      <span class="text-sm font-semibold text-slate-800">Initial Assessment</span>
+    </div>
+    <div class="flex-1 h-px bg-slate-200"></div>
+    <div class="flex items-center gap-2 opacity-40">
+      <span class="w-7 h-7 rounded-full bg-slate-300 text-white text-xs font-bold flex items-center justify-center">2</span>
+      <span class="text-sm font-semibold text-slate-500">Diagnosis &amp; Plan</span>
+    </div>
+  </div>
+
+  <!-- Triage summary -->
+  {% if visit.triage %}
+  <div class="card bg-slate-50 border-slate-200">
+    <div class="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Triage Summary</div>
+    <div class="grid grid-cols-4 gap-3 text-sm">
+      {% if visit.triage.temperature %}<div><span class="text-slate-500">Temp:</span> <span class="font-medium">{{ visit.triage.temperature }}°C</span></div>{% endif %}
+      {% if visit.triage.blood_pressure %}<div><span class="text-slate-500">BP:</span> <span class="font-medium">{{ visit.triage.blood_pressure }}</span></div>{% endif %}
+      {% if visit.triage.pulse_rate %}<div><span class="text-slate-500">Pulse:</span> <span class="font-medium">{{ visit.triage.pulse_rate }} bpm</span></div>{% endif %}
+      {% if visit.triage.oxygen_saturation %}<div><span class="text-slate-500">O₂ Sat:</span> <span class="font-medium">{{ visit.triage.oxygen_saturation }}%</span></div>{% endif %}
+    </div>
+    {% if visit.triage.chief_complaint %}<div class="mt-2 text-sm"><span class="text-slate-500">Nurse Note:</span> {{ visit.triage.chief_complaint }}</div>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <p class="text-sm text-slate-500 mb-5">Record what the patient reports and your initial examination findings. You will enter diagnosis and treatment plan in the next step.</p>
+    <form method="post" class="space-y-5">
+      {% csrf_token %}
+      <div>
+        <label class="form-label">Presenting Complaint</label>
+        <textarea name="presenting_complaint" rows="3" class="form-input"
+          placeholder="What brings the patient in today?">{{ consultation.presenting_complaint|default:'' }}</textarea>
+      </div>
+      <div>
+        <label class="form-label">History</label>
+        <textarea name="history" rows="4" class="form-input"
+          placeholder="Medical history, medications, allergies, family history, social history…">{{ consultation.history|default:'' }}</textarea>
+      </div>
+      <div>
+        <label class="form-label">Examination Findings</label>
+        <textarea name="examination_findings" rows="4" class="form-input"
+          placeholder="Physical examination findings, observations…">{{ consultation.examination_findings|default:'' }}</textarea>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="submit" class="btn-primary">Save &amp; Continue to Diagnosis →</button>
+        <a href="{% url 'visit_detail' pk=visit.pk %}" class="btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

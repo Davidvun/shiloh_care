@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}Users{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% block page_subtitle %}Manage system users and roles{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-5 flex-wrap gap-3">
+  <form method="get" class="flex items-center gap-3 flex-wrap">
+    <input type="hidden" name="tab" value="{{ tab }}" />
+    <div class="relative">
+      <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      <input name="q" value="{{ q }}" placeholder="Search by name, username or role…" class="form-input pl-9 w-72 text-sm" />
+    </div>
+    {% if q %}<a href="{% url 'user_list' %}?tab={{ tab }}" class="btn-secondary text-sm">Clear</a>{% endif %}
+    <div class="flex items-center gap-2">
+      <span class="text-sm text-slate-500">Show</span>
+      <select name="per_page" onchange="this.form.submit()" class="border border-slate-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white text-slate-700">
+        {% for n in per_page_options %}<option value="{{ n }}" {% if n == per_page %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+  {% if tab == 'active' %}
+  <a href="{% url 'user_create' %}" class="btn-primary">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    Create User
+  </a>
+  {% endif %}
+</div>
+
+<!-- Tabs -->
+<div class="flex gap-1 mb-5 border-b border-slate-200">
+  <a href="{% url 'user_list' %}?tab=active{% if q %}&q={{ q }}{% endif %}&per_page={{ per_page }}"
+     class="px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors
+       {% if tab == 'active' %}bg-white border border-b-white border-slate-200 text-brand-700 -mb-px{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+    Active Users
+    <span class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full {% if tab == 'active' %}bg-brand-100 text-brand-700{% else %}bg-slate-100 text-slate-500{% endif %}">{{ active_count }}</span>
+  </a>
+  <a href="{% url 'user_list' %}?tab=deactivated{% if q %}&q={{ q }}{% endif %}&per_page={{ per_page }}"
+     class="px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors
+       {% if tab == 'deactivated' %}bg-white border border-b-white border-slate-200 text-red-600 -mb-px{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+    Deactivated
+    {% if deactivated_count > 0 %}
+    <span class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full {% if tab == 'deactivated' %}bg-red-100 text-red-600{% else %}bg-slate-100 text-slate-500{% endif %}">{{ deactivated_count }}</span>
+    {% endif %}
+  </a>
+</div>
+
+<div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden" id="results-table">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50">
+        <tr>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Username</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Role</th>
+          {% if tab == 'deactivated' %}
+          <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
+          {% else %}
+          <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 bg-white">
+        {% for u in page_obj %}
+        <tr class="hover:bg-slate-50 transition-colors {% if tab == 'deactivated' %}opacity-75{% endif %}">
+          <td class="px-6 py-4">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 {% if tab == 'deactivated' %}bg-slate-100{% else %}bg-brand-100{% endif %} rounded-full flex items-center justify-center {% if tab == 'deactivated' %}text-slate-400{% else %}text-brand-700{% endif %} text-xs font-bold flex-shrink-0">{{ u.first_name|first|upper }}{{ u.last_name|first|upper }}</div>
+              <span class="font-semibold {% if tab == 'deactivated' %}text-slate-500{% else %}text-slate-800{% endif %}">{{ u.get_full_name }}</span>
+            </div>
+          </td>
+          <td class="px-6 py-4 text-slate-400 font-mono text-xs">{{ u.username }}</td>
+          <td class="px-6 py-4">
+            <span class="badge {% if tab == 'deactivated' %}badge-gray{% else %}badge-blue{% endif %} capitalize">{{ u.get_role_display }}{% if u.role == 'doctor' and u.specialty %} / {{ u.get_specialty_display }}{% endif %}</span>
+          </td>
+          {% if tab == 'deactivated' %}
+          <td class="px-6 py-4">
+            <div class="flex items-center gap-2">
+              <a href="{% url 'user_toggle' pk=u.pk %}"
+                 class="inline-flex items-center gap-1 text-xs py-1.5 px-3 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 font-medium transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                Reactivate
+              </a>
+              <a href="{% url 'user_delete' pk=u.pk %}"
+                 class="inline-flex items-center gap-1 text-xs py-1.5 px-3 rounded-lg border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 font-medium transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                Delete
+              </a>
+            </div>
+          </td>
+          {% else %}
+          <td class="px-6 py-4"><span class="badge badge-green">Active</span></td>
+          <td class="px-6 py-4">
+            <div class="flex items-center gap-2">
+              <a href="{% url 'user_edit' pk=u.pk %}" class="btn-secondary text-xs py-1.5">Edit</a>
+              <a href="{% url 'user_reset_password' pk=u.pk %}" class="btn-secondary text-xs py-1.5">Reset PW</a>
+              <a href="{% url 'user_toggle' pk=u.pk %}"
+                 class="text-xs py-1.5 px-3 rounded-lg font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors">Deactivate</a>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="{% if tab == 'deactivated' %}4{% else %}5{% endif %}" class="px-6 py-14 text-center text-slate-400">
+            {% if tab == 'deactivated' %}
+              No deactivated users{% if q %} matching "{{ q }}"{% endif %}
+            {% else %}
+              No active users found{% if q %} matching "{{ q }}"{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-6 pb-4 border-t border-slate-100">
+    {% include 'includes/pagination.html' %}
+  </div>
+</div>
+
+{% endblock %}

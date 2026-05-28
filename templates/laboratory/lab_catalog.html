@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Lab Test Catalog{% endblock %}
+{% block page_title %}Lab Test Catalog{% endblock %}
+{% block page_subtitle %}Manage categories and individual lab tests available to doctors{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <!-- Add Category -->
+  <div class="card">
+    <h3 class="font-semibold text-slate-800 mb-3">Add Category</h3>
+    <form method="post" action="{% url 'lab_category_create' %}" class="space-y-3">
+      {% csrf_token %}
+      <input name="name" required class="form-input" placeholder="e.g. RADIOLOGY" />
+      <button class="btn-primary w-full">Add Category</button>
+    </form>
+  </div>
+
+  <!-- Add Test -->
+  <div class="card lg:col-span-2">
+    <h3 class="font-semibold text-slate-800 mb-3">Add Test</h3>
+    <form method="post" action="{% url 'lab_test_create' %}" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+      {% csrf_token %}
+      <select name="category" required class="form-input md:col-span-1">
+        <option value="">— Category —</option>
+        {% for c in categories %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
+      </select>
+      <input name="name" required class="form-input md:col-span-2" placeholder="Test name" />
+      <input name="default_price" type="number" step="0.01" min="0" class="form-input" placeholder="Price ({{ currency }})" />
+      <button class="btn-primary md:col-span-4">Add Test</button>
+    </form>
+  </div>
+</div>
+
+<!-- Catalog -->
+<div class="space-y-4">
+  {% for cat in categories %}
+  <div class="card">
+    <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-100">
+      <div>
+        <h3 class="font-bold text-slate-800">{{ cat.name }}</h3>
+        <p class="text-xs text-slate-500">{{ cat.tests.count }} test{{ cat.tests.count|pluralize }}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="badge {% if cat.is_active %}badge-green{% else %}badge-gray{% endif %} text-xs">{% if cat.is_active %}Active{% else %}Disabled{% endif %}</span>
+        <a href="{% url 'lab_category_toggle' pk=cat.pk %}" class="btn-secondary text-xs py-1">{% if cat.is_active %}Disable{% else %}Enable{% endif %}</a>
+      </div>
+    </div>
+    {% if cat.tests.all %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-xs text-slate-500 uppercase">
+          <tr><th class="text-left py-1.5">Test</th><th class="text-right py-1.5">Price</th><th class="text-center py-1.5">Status</th><th class="text-right py-1.5">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for t in cat.tests.all %}
+          <tr class="border-t border-slate-100">
+            <td class="py-2 font-medium text-slate-800">{{ t.name }}</td>
+            <td class="py-2 text-right font-mono text-slate-600">{% if t.default_price %}{{ t.default_price|floatformat:0 }} {{ currency }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+            <td class="py-2 text-center"><span class="badge {% if t.is_active %}badge-green{% else %}badge-gray{% endif %} text-xs">{% if t.is_active %}Active{% else %}Disabled{% endif %}</span></td>
+            <td class="py-2 text-right">
+              <a href="{% url 'lab_test_edit' pk=t.pk %}" class="text-blue-600 hover:underline text-xs mr-2">Edit</a>
+              <a href="{% url 'lab_test_toggle' pk=t.pk %}" class="text-slate-600 hover:underline text-xs">{% if t.is_active %}Disable{% else %}Enable{% endif %}</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-500">No tests in this category yet.</p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="card text-center text-slate-500">No categories yet — add one above to get started.</div>
+  {% endfor %}
+</div>
+{% endblock %}
